@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "694117133502",
+    "project_id": "anuinteriors-773fb",
+    "storage_bucket": "anuinteriors-773fb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:694117133502:android:a75ca0cc82c0dbbb3242ef",
+        "android_client_info": {
+          "package_name": "com.jkhome"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCg5-d7liTgICcIRIpYuLrWGg9fWtfmJYw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
