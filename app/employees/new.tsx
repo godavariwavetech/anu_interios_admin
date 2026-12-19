@@ -14,7 +14,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FieldError } from '../../components/FieldError';
 import { api, ApiError, type Role } from '../../constants/api';
+import { NAME_MAX, PASSWORD_MAX, nameError, newPasswordError, phoneError, phoneInput } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 export default function NewEmployeeScreen() {
@@ -26,12 +28,19 @@ export default function NewEmployeeScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Messages appear after the first tap on Save, then follow the typing.
+  const [checked, setChecked] = useState(false);
+  const errors = { name: nameError(name), number: phoneError(number), pwd: newPasswordError(pwd) };
+  const shown = checked ? errors : { name: null, number: null, pwd: null };
+
   async function onSave() {
     if (saving) return;
     setError(null);
+    setChecked(true);
+    if (errors.name || errors.number || errors.pwd) return;
     setSaving(true);
     try {
-      await api.createEmployee({ name: name.trim(), number: number.trim(), pwd, role });
+      await api.createEmployee({ name: name.trim(), number, pwd, role });
       router.back();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not save employee');
@@ -61,17 +70,20 @@ export default function NewEmployeeScreen() {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.field}>
             <Text style={styles.label}>Full Name <Text style={styles.req}>*</Text></Text>
-            <TextInput value={name} onChangeText={setName} placeholder="e.g. Suresh Kumar" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={name} onChangeText={setName} maxLength={NAME_MAX} placeholder="e.g. Suresh Kumar" placeholderTextColor={colors.textMuted} style={[styles.input, shown.name && styles.inputError]} />
+            <FieldError message={shown.name} />
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>Phone Number <Text style={styles.req}>*</Text></Text>
-            <TextInput value={number} onChangeText={setNumber} keyboardType="phone-pad" placeholder="10-digit mobile (used to log in)" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={number} onChangeText={(t) => setNumber(phoneInput(t))} keyboardType="phone-pad" placeholder="10-digit mobile (used to log in)" placeholderTextColor={colors.textMuted} style={[styles.input, shown.number && styles.inputError]} />
+            <FieldError message={shown.number} />
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>Password <Text style={styles.req}>*</Text></Text>
-            <TextInput value={pwd} onChangeText={setPwd} placeholder="At least 4 characters" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={pwd} onChangeText={setPwd} maxLength={PASSWORD_MAX} autoCapitalize="none" autoCorrect={false} placeholder="At least 4 characters" placeholderTextColor={colors.textMuted} style={[styles.input, shown.pwd && styles.inputError]} />
+            <FieldError message={shown.pwd} />
             <Text style={styles.hint}>Share this with the employee so they can sign in.</Text>
           </View>
 
@@ -117,6 +129,7 @@ const styles = StyleSheet.create({
   label: { fontSize: font.size.sm, color: colors.textSecondary, fontWeight: font.weight.medium },
   req: { color: colors.primary },
   input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 52, fontSize: font.size.md, color: colors.textPrimary },
+  inputError: { borderColor: colors.primary },
   hint: { fontSize: font.size.xs, color: colors.textMuted },
   roleRow: { flexDirection: 'row', gap: spacing.md },
   roleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 50, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.primary },

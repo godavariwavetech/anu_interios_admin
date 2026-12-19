@@ -1,0 +1,66 @@
+name: Android APK
+
+# Builds an installable release APK. Download it from the run's page, under "Artifacts".
+# Runs on pushes and pull requests to master, or by hand from the Actions tab.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+# A newer commit replaces a build still running for the same branch.
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: npm ci
+
+      # android/ is not in git; Expo generates it from app.json.
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      # The generated project signs release builds with Expo's shared debug key.
+      # That is fine for testing, but the Play Store needs a private upload key.
+      # Only phone processors are built, which leaves out x86 emulators.
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+
+      - name: Check the APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --print-certs "$APK"
+          "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|native-code"
+          unzip -l "$APK" | grep "assets/index.android.bundle"
+          mv "$APK" anu-admin.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: anu-admin-apk
+          path: anu-admin.apk
+          if-no-files-found: error
+          retention-days: 30

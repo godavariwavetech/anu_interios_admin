@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from './Card';
 import { StatusBadge, Tag } from './Badge';
-import { colors, font, spacing } from '../constants/theme';
+import { callPhone } from './callPhone';
+import { colors, font, radius, spacing } from '../constants/theme';
 import type { Customer } from '../constants/mockData';
 
 interface Props {
@@ -22,6 +23,13 @@ export function CustomerCard({ customer, onPress, variant = 'active' }: Props) {
         <Text style={styles.name}>{customer.name}</Text>
         <StatusBadge status={customer.status} />
       </View>
+
+      {customer.phone ? (
+        <View style={styles.metaRow}>
+          <Ionicons name="call-outline" size={14} color={colors.textMuted} />
+          <Text style={styles.meta}>{customer.phone}</Text>
+        </View>
+      ) : null}
 
       {completed ? (
         <View style={styles.metaRow}>
@@ -54,11 +62,27 @@ export function CustomerCard({ customer, onPress, variant = 'active' }: Props) {
       <View style={styles.divider} />
 
       <View style={styles.footerRow}>
-        <Tag label={customer.scope} />
-        <Pressable onPress={go} hitSlop={8} style={styles.link}>
-          <Text style={styles.linkText}>{completed ? 'View record' : 'Open'}</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.primary} />
-        </Pressable>
+        <View style={styles.scope}>
+          <Tag label={customer.scope} />
+        </View>
+        <View style={styles.actions}>
+          {customer.phone ? (
+            <Pressable
+              onPress={() => callPhone(customer.phone)}
+              hitSlop={8}
+              style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${customer.name}`}
+            >
+              <Ionicons name="call" size={14} color={colors.white} />
+              <Text style={styles.callText}>Call</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={go} hitSlop={8} style={styles.link}>
+            <Text style={styles.linkText}>{completed ? 'View record' : 'Open'}</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+          </Pressable>
+        </View>
       </View>
       </Card>
     </Pressable>
@@ -103,6 +127,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  // Long scopes wrap instead of pushing the buttons off the card.
+  scope: {
+    flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  callBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    height: 34,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  callText: {
+    fontSize: font.size.sm,
+    fontWeight: font.weight.bold,
+    color: colors.white,
   },
   link: {
     flexDirection: 'row',

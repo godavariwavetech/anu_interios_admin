@@ -7,6 +7,7 @@ import {
   Linking,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,9 +17,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
 import { StatusBadge, Tag } from '../../components/Badge';
+import { callPhone } from '../../components/callPhone';
 import { Card } from '../../components/Card';
+import { LoadError } from '../../components/LoadError';
+import { DetailSkeleton } from '../../components/Skeleton';
+import { useLoad } from '../../components/useLoad';
 import { api, ApiError, type CustomerStatus, type EmployeeRow } from '../../constants/api';
 import { mapCustomerDetail, type Activity, type CustomerDetail } from '../../constants/mockData';
+import { NOTE_MAX } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 const TIMELINE_ICON: Record<Activity['kind'], keyof typeof Ionicons.glyphMap> = {
@@ -40,38 +46,31 @@ export default function CustomerDetailScreen() {
   const { user } = useAuth();
   const isAdmin = user?.role === 0;
 
-  const [customer, setCustomer] = useState<CustomerDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const fetcher = useCallback(() => api.getCustomer(id).then(mapCustomerDetail), [id]);
+  const { data: customer, error, load, refresh, refreshing } = useLoad(fetcher);
   const [statusOpen, setStatusOpen] = useState(false);
   const [reassignOpen, setReassignOpen] = useState(false);
 
-  const load = useCallback(() => {
-    let active = true;
-    api
-      .getCustomer(id)
-      .then((c) => active && setCustomer(mapCustomerDetail(c)))
-      .catch((e) => {
-        if (!active) return;
-        if (e instanceof ApiError && e.status === 404) setNotFound(true);
-      })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [id]);
-
-  useFocusEffect(load);
-
-  if (loading) {
+  if (!customer && !error) {
     return (
-      <View style={[styles.root, styles.center]}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={[styles.root, { paddingTop: insets.top + spacing.xl, paddingHorizontal: spacing.xl }]}>
+        <DetailSkeleton />
       </View>
     );
   }
 
-  if (notFound || !customer) {
+  if (!customer && error && !(error instanceof ApiError && error.status === 404)) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <LoadError message={error.message} onRetry={load} />
+        <Pressable onPress={() => router.back()} hitSlop={8}>
+          <Text style={styles.backLink}>Go back</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (!customer) {
     return (
       <View style={[styles.root, styles.center]}>
         <Ionicons name="alert-circle-outline" size={40} color={colors.textMuted} />
@@ -87,7 +86,7 @@ export default function CustomerDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         <LinearGradient
           colors={[colors.headerTop, colors.headerBottom]}
           start={{ x: 0, y: 0 }}
@@ -126,7 +125,7 @@ export default function CustomerDetailScreen() {
             <InfoRow icon="call-outline" label="Phone" value={customer.phone} />
             <InfoRow icon="location-outline" label="Address" value={customer.address} />
             <View style={styles.contactActions}>
-              <Pressable style={[styles.pillBtn, styles.pillFilled]} onPress={() => Linking.openURL(`tel:${customer.phone}`)}>
+              <Pressable style={[styles.pillBtn, styles.pillFilled]} onPress={() => callPhone(customer.phone)}>
                 <Ionicons name="call" size={16} color={colors.white} />
                 <Text style={styles.pillFilledText}>Call</Text>
               </Pressable>
@@ -291,6 +290,7 @@ function StatusModal({
           <TextInput
             value={note}
             onChangeText={setNote}
+            maxLength={NOTE_MAX}
             multiline
             placeholder="Add an update (optional)"
             placeholderTextColor={colors.textMuted}

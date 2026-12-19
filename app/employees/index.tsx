@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '../../components/Card';
-import { api, type EmployeeRow } from '../../constants/api';
+import { LoadError } from '../../components/LoadError';
+import { PeopleSkeleton } from '../../components/Skeleton';
+import { useLoad } from '../../components/useLoad';
+import { api } from '../../constants/api';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 function initialsOf(name: string) {
@@ -14,24 +16,7 @@ function initialsOf(name: string) {
 
 export default function EmployeesScreen() {
   const insets = useSafeAreaInsets();
-  const [rows, setRows] = useState<EmployeeRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    let active = true;
-    setError(null);
-    api
-      .listEmployees()
-      .then((r) => active && setRows(r))
-      .catch((e) => active && setError(e.message))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useFocusEffect(load);
+  const { data: rows, error, load, refresh, refreshing } = useLoad(api.listEmployees);
 
   return (
     <View style={styles.root}>
@@ -52,17 +37,10 @@ export default function EmployeesScreen() {
         </View>
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        {loading ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xxxl }} />
-        ) : error ? (
-          <View style={styles.empty}>
-            <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-            <Text style={styles.emptyText}>{error}</Text>
-            <Pressable onPress={load} hitSlop={8}>
-              <Text style={styles.retry}>Tap to retry</Text>
-            </Pressable>
-          </View>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {error ? <LoadError message={error.message} onRetry={load} /> : null}
+        {!rows ? (
+          error ? null : <PeopleSkeleton />
         ) : (
           rows.map((e) => (
             <Card key={e.id} style={styles.row}>
