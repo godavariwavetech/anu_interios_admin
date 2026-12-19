@@ -35,6 +35,14 @@
           "icon": "./assets/notification-icon.png",
           "color": "#D21F3C"
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#FFFFFF"
+        }
       ]
     ]
   }

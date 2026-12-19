@@ -24,15 +24,41 @@ export class ApiError extends Error {
   }
 }
 
+const READ_TIMEOUT_MS = 12000;
+const RETRY_DELAYS_MS = [800, 2000];
+
+/**
+ * Reads are tried again when the server cannot be reached, because the first
+ * request after opening the app can fail while the phone is still connecting.
+ * Writes are sent once: a repeat could save the same thing twice.
+ */
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  if (options?.method && options.method !== 'GET') return send<T>(path, options);
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await send<T>(path, options, READ_TIMEOUT_MS);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 0) throw e;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return send<T>(path, options, READ_TIMEOUT_MS);
+}
+
+async function send<T>(path: string, options?: RequestInit, timeout?: number): Promise<T> {
+  const controller = new AbortController();
+  const timer = timeout ? setTimeout(() => controller.abort(), timeout) : undefined;
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}${path}`, {
       ...options,
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) },
     });
   } catch {
-    throw new ApiError('Cannot reach the server. Is the API running?', 0);
+    throw new ApiError('Cannot reach the server. Check your internet connection.', 0);
+  } finally {
+    clearTimeout(timer);
   }
 
   let body: ApiEnvelope<T>;

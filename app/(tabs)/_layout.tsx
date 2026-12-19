@@ -1,27 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { colors, font } from '../../constants/theme';
+import { useTabOptions } from '../../components/useTabOptions';
+import { colors } from '../../constants/theme';
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.iconMuted,
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.divider,
-          height: 64,
-          paddingTop: 6,
-          paddingBottom: 10,
-        },
-        tabBarLabelStyle: {
-          fontSize: font.size.xs,
-          fontWeight: font.weight.semibold,
-        },
-      }}
-    >
+    <Tabs screenOptions={useTabOptions()}>
       <Tabs.Screen
         name="index"
         options={{

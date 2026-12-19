@@ -1,18 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
+import { Card } from '../../components/Card';
 import { confirmLogout } from '../../components/confirmLogout';
 import { CustomerCard } from '../../components/CustomerCard';
-import { api } from '../../constants/api';
-import { mapCustomer, type AssignmentStatus, type Customer } from '../../constants/mockData';
+import { LoadError } from '../../components/LoadError';
+import { SectionHeader } from '../../components/SectionHeader';
+import { HomeSkeleton } from '../../components/Skeleton';
+import { StatCard } from '../../components/StatCard';
+import { useCustomers } from '../../components/useCustomers';
+import { formatDate } from '../../constants/mockData';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
-type Filter = 'All' | AssignmentStatus;
-const FILTERS: Filter[] = ['All', 'Pending', 'In Progress', 'Completed'];
+const SHOWN = 5; // the Customers tab has the full list
 
 function initialsOf(name: string) {
   return name.split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -21,37 +25,22 @@ function initialsOf(name: string) {
 export default function EmployeeHome() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [filter, setFilter] = useState<Filter>('All');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, load, refresh, refreshing } = useCustomers();
 
-  const load = useCallback(() => {
-    if (!user) return;
-    let active = true;
-    setError(null);
-    api
-      .customersForEmployee(user.id)
-      .then((rows) => active && setCustomers(rows.map(mapCustomer)))
-      .catch((e) => active && setError(e.message))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
+  const { pending, inProgress, completed, open } = useMemo(() => {
+    const all = data ?? [];
+    const count = (status: string) => all.filter((c) => c.status === status).length;
+    return {
+      pending: count('Pending'),
+      inProgress: count('In Progress'),
+      completed: count('Completed'),
+      open: all.filter((c) => c.status !== 'Completed'),
     };
-  }, [user]);
-
-  useFocusEffect(load);
-
-  const results = useMemo(
-    () => customers.filter((c) => filter === 'All' || c.status === filter),
-    [customers, filter],
-  );
-
-  const pending = customers.filter((c) => c.status !== 'Completed').length;
+  }, [data]);
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
         <LinearGradient
           colors={[colors.headerTop, colors.headerBottom]}
           start={{ x: 0, y: 0 }}
@@ -66,7 +55,7 @@ export default function EmployeeHome() {
               <View>
                 <Text style={styles.greeting}>Welcome,</Text>
                 <Text style={styles.userName}>{user?.name}</Text>
-                <Text style={styles.date}>{pending} active · {customers.length} total</Text>
+                <Text style={styles.date}>{formatDate(new Date().toISOString())}</Text>
               </View>
             </View>
             <Pressable style={styles.logoutBtn} hitSlop={8} onPress={() => confirmLogout(logout)}>
@@ -74,42 +63,41 @@ export default function EmployeeHome() {
               <Text style={styles.logoutText}>Logout</Text>
             </Pressable>
           </View>
-          <Text style={styles.heroTitle}>My Assigned Customers</Text>
         </LinearGradient>
 
         <View style={styles.content}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {FILTERS.map((f) => {
-              const active = f === filter;
-              return (
-                <Pressable key={f} onPress={() => setFilter(f)} style={[styles.chip, active && styles.chipActive]}>
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{f}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xxxl }} />
-          ) : error ? (
-            <View style={styles.empty}>
-              <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-              <Text style={styles.emptyText}>{error}</Text>
-              <Pressable onPress={load} hitSlop={8}>
-                <Text style={styles.retry}>Tap to retry</Text>
-              </Pressable>
-            </View>
-          ) : results.length === 0 ? (
-            <View style={styles.empty}>
-              <Ionicons name="briefcase-outline" size={40} color={colors.textMuted} />
-              <Text style={styles.emptyText}>
-                {customers.length === 0 ? 'No customers assigned to you yet.' : 'Nothing in this filter.'}
-              </Text>
-            </View>
+          {error ? (
+            <Card style={styles.errorCard}>
+              <LoadError message={error.message} onRetry={load} />
+            </Card>
+          ) : null}
+          {!data ? (
+            error ? null : <HomeSkeleton body="customers" />
           ) : (
-            results.map((c) => (
-              <CustomerCard key={c.id} customer={c} variant={c.status === 'Completed' ? 'completed' : 'active'} />
-            ))
+            <>
+              <View style={styles.statsGrid}>
+                <StatCard value={data.length} label="My Customers" icon="people" valueColor={colors.textPrimary} iconColor={colors.primary} iconBg={colors.primaryTint} />
+                <StatCard value={pending} label="Pending" icon="time" valueColor={colors.warning} iconColor={colors.warning} iconBg={colors.warningBg} />
+              </View>
+              <View style={styles.statsGrid}>
+                <StatCard value={inProgress} label="In Progress" icon="hammer" valueColor={colors.pink} iconColor={colors.pink} iconBg={colors.pinkBg} />
+                <StatCard value={completed} label="Completed" icon="checkmark-circle" valueColor={colors.success} iconColor={colors.success} iconBg={colors.successBg} />
+              </View>
+
+              <View style={styles.section}>
+                <SectionHeader title="To Do" actionLabel="View all" onAction={() => router.push('/(emp)/my-customers')} />
+                {open.length === 0 ? (
+                  <View style={styles.empty}>
+                    <Ionicons name="briefcase-outline" size={40} color={colors.textMuted} />
+                    <Text style={styles.emptyText}>
+                      {data.length === 0 ? 'No customers assigned to you yet.' : 'All your customers are completed.'}
+                    </Text>
+                  </View>
+                ) : (
+                  open.slice(0, SHOWN).map((c) => <CustomerCard key={c.id} customer={c} />)
+                )}
+              </View>
+            </>
           )}
         </View>
       </ScrollView>
@@ -129,14 +117,10 @@ const styles = StyleSheet.create({
   date: { color: colors.onDarkMuted, fontSize: font.size.xs, marginTop: 2 },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, height: 38, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)' },
   logoutText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold },
-  heroTitle: { color: colors.white, fontSize: font.size.lg, fontWeight: font.weight.bold, marginTop: spacing.xl },
-  content: { paddingHorizontal: spacing.xl, marginTop: spacing.lg, gap: spacing.md },
-  chips: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.xl, paddingBottom: spacing.xs },
-  chip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.textSecondary },
-  chipTextActive: { color: colors.white },
+  content: { paddingHorizontal: spacing.xl, marginTop: -spacing.lg },
+  statsGrid: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.md },
+  section: { marginTop: spacing.lg, gap: spacing.md },
+  errorCard: { paddingVertical: 0, marginBottom: spacing.md },
   empty: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xxxl },
   emptyText: { fontSize: font.size.md, color: colors.textMuted, textAlign: 'center', paddingHorizontal: spacing.xl },
-  retry: { color: colors.primary, fontWeight: font.weight.bold },
 });

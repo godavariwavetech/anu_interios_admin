@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
 import { Card } from '../../components/Card';
 import { confirmLogout } from '../../components/confirmLogout';
+import { LoadError } from '../../components/LoadError';
 import { SectionHeader } from '../../components/SectionHeader';
+import { HomeSkeleton } from '../../components/Skeleton';
 import { StatCard } from '../../components/StatCard';
-import { api, type DashboardStats } from '../../constants/api';
+import { useLoad } from '../../components/useLoad';
+import { api } from '../../constants/api';
 import { formatDate, type Activity } from '../../constants/mockData';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
@@ -27,28 +29,11 @@ function initialsOf(name: string) {
 export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    let active = true;
-    setError(null);
-    api
-      .dashboardStats()
-      .then((s) => active && setStats(s))
-      .catch((e) => active && setError(e.message))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useFocusEffect(load);
+  const { data: stats, error, load, refresh, refreshing } = useLoad(api.dashboardStats);
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
         <LinearGradient
           colors={[colors.headerTop, colors.headerBottom]}
           start={{ x: 0, y: 0 }}
@@ -74,25 +59,22 @@ export default function Dashboard() {
         </LinearGradient>
 
         <View style={styles.content}>
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xxxl }} />
-          ) : error ? (
+          {error ? (
             <Card style={styles.errorCard}>
-              <Ionicons name="cloud-offline-outline" size={28} color={colors.primary} />
-              <Text style={styles.errorText}>{error}</Text>
-              <Pressable onPress={load} hitSlop={8}>
-                <Text style={styles.retry}>Tap to retry</Text>
-              </Pressable>
+              <LoadError message={error.message} onRetry={load} />
             </Card>
+          ) : null}
+          {!stats ? (
+            error ? null : <HomeSkeleton body="activity" />
           ) : (
             <>
               <View style={styles.statsGrid}>
-                <StatCard value={stats!.totalAssigned} label="Total Customers" icon="people" valueColor={colors.textPrimary} iconColor={colors.primary} iconBg={colors.primaryTint} />
-                <StatCard value={stats!.pending} label="Pending" icon="time" valueColor={colors.warning} iconColor={colors.warning} iconBg={colors.warningBg} />
+                <StatCard value={stats.totalAssigned} label="Total Customers" icon="people" valueColor={colors.textPrimary} iconColor={colors.primary} iconBg={colors.primaryTint} />
+                <StatCard value={stats.pending} label="Pending" icon="time" valueColor={colors.warning} iconColor={colors.warning} iconBg={colors.warningBg} />
               </View>
               <View style={styles.statsGrid}>
-                <StatCard value={stats!.inProgress} label="In Progress" icon="hammer" valueColor={colors.pink} iconColor={colors.pink} iconBg={colors.pinkBg} />
-                <StatCard value={stats!.completed} label="Completed" icon="checkmark-circle" valueColor={colors.success} iconColor={colors.success} iconBg={colors.successBg} />
+                <StatCard value={stats.inProgress} label="In Progress" icon="hammer" valueColor={colors.pink} iconColor={colors.pink} iconBg={colors.pinkBg} />
+                <StatCard value={stats.completed} label="Completed" icon="checkmark-circle" valueColor={colors.success} iconColor={colors.success} iconBg={colors.successBg} />
               </View>
 
               <View style={styles.section}>
@@ -116,11 +98,11 @@ export default function Dashboard() {
               <View style={styles.section}>
                 <SectionHeader title="Recent Activity" actionLabel="Customers" onAction={() => router.push('/(tabs)/customers')} />
                 <Card style={{ padding: 0 }}>
-                  {stats!.recentActivity.length === 0 ? (
+                  {stats.recentActivity.length === 0 ? (
                     <Text style={styles.emptyActivity}>No activity yet. Add your first customer.</Text>
                   ) : (
-                    stats!.recentActivity.map((a, i) => (
-                      <View key={a.id} style={[styles.activityRow, i < stats!.recentActivity.length - 1 && styles.activityBorder]}>
+                    stats.recentActivity.map((a, i) => (
+                      <View key={a.id} style={[styles.activityRow, i < stats.recentActivity.length - 1 && styles.activityBorder]}>
                         <View style={styles.activityIcon}>
                           <Ionicons name={ACTIVITY_ICON[a.kind] || 'ellipse-outline'} size={16} color={colors.primary} />
                         </View>
@@ -175,7 +157,5 @@ const styles = StyleSheet.create({
   activityText: { fontSize: font.size.md, color: colors.textPrimary, fontWeight: font.weight.medium },
   activityTime: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2 },
   emptyActivity: { padding: spacing.lg, fontSize: font.size.md, color: colors.textMuted },
-  errorCard: { alignItems: 'center', gap: spacing.md, marginTop: spacing.xxxl },
-  errorText: { fontSize: font.size.md, color: colors.textSecondary, textAlign: 'center' },
-  retry: { color: colors.primary, fontWeight: font.weight.bold },
+  errorCard: { paddingVertical: 0, marginBottom: spacing.md },
 });

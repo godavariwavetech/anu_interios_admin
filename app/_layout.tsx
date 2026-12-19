@@ -1,7 +1,12 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppSplash } from '../components/AppSplash';
 import { AuthProvider, useAuth } from '../components/AuthContext';
+
+// The system's splash stays until AppSplash has been drawn on top of the app.
+SplashScreen.preventAutoHideAsync();
 
 // The guards are the single source of navigation truth: logging in or out swaps
 // which screens exist, so no screen redirects by path. The login screen and both
@@ -32,12 +37,18 @@ function RootNavigator() {
   );
 }
 
+function Splash() {
+  const { loading } = useAuth();
+  return <AppSplash ready={!loading} />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="light" />
         <RootNavigator />
+        <Splash />
       </AuthProvider>
     </SafeAreaProvider>
   );
