@@ -13,6 +13,7 @@ export type AssignmentStatus = 'Pending' | 'In Progress' | 'Completed';
 export interface Customer {
   id: string;
   name: string;
+  phone: string;
   area: string;               // display address
   scope: string;              // work type ("Wardrobes"); "General" when unset
   status: AssignmentStatus;
@@ -35,7 +36,6 @@ export interface Requirement {
 }
 
 export interface CustomerDetail extends Customer {
-  phone: string;
   address: string;
   note?: string;
   timeline: Activity[];
@@ -59,7 +59,8 @@ export function mapCustomer(c: ApiCustomer): Customer {
   return {
     id: String(c.id),
     name: c.name,
-    area: c.address,
+    phone: c.phone || '',
+    area: c.address || '',
     scope: c.scope || 'General',
     status: c.status,
     assignedTo: c.assignedTo || undefined,
@@ -75,7 +76,6 @@ export function mapActivity(a: ApiActivity): Activity {
 export function mapCustomerDetail(c: ApiCustomerDetail): CustomerDetail {
   return {
     ...mapCustomer(c),
-    phone: c.phone,
     address: c.address,
     note: c.note || undefined,
     timeline: (c.timeline || []).map(mapActivity),

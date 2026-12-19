@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomerCard } from '../../components/CustomerCard';
+import { SearchBar } from '../../components/SearchBar';
 import { api } from '../../constants/api';
 import { mapCustomer, type AssignmentStatus, type Customer } from '../../constants/mockData';
+import { matchesCustomer } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 type Filter = 'All' | AssignmentStatus;
@@ -35,37 +37,22 @@ export default function Customers() {
   useFocusEffect(load);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return customers.filter((c) => {
-      const matchesFilter = filter === 'All' || c.status === filter;
-      const matchesQuery =
-        !q || c.name.toLowerCase().includes(q) || c.area.toLowerCase().includes(q);
-      return matchesFilter && matchesQuery;
-    });
+    return customers.filter((c) => (filter === 'All' || c.status === filter) && matchesCustomer(c, query));
   }, [query, filter, customers]);
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 96 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 96 }}>
         <View style={[styles.head, { paddingTop: insets.top + spacing.lg }]}>
           <Text style={styles.title}>Customers</Text>
           <Text style={styles.subtitle}>{results.length} of {customers.length}</Text>
 
-          <View style={styles.search}>
-            <Ionicons name="search" size={18} color={colors.iconMuted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search by name or address"
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
-            />
-            {query ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.iconMuted} />
-              </Pressable>
-            ) : null}
-          </View>
+          <SearchBar
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by name, number or address"
+            style={styles.search}
+          />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {FILTERS.map((f) => {
@@ -117,8 +104,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.divider },
   title: { fontSize: font.size.display, fontWeight: font.weight.heavy, color: colors.textPrimary },
   subtitle: { fontSize: font.size.md, color: colors.textSecondary, marginTop: 2 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.background, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 48, marginTop: spacing.lg },
-  searchInput: { flex: 1, fontSize: font.size.md, color: colors.textPrimary },
+  search: { marginTop: spacing.lg },
   chips: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg, paddingRight: spacing.xl },
   chip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.cardBorder },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },

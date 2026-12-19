@@ -1,16 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomerCard } from '../../components/CustomerCard';
+import { SearchBar } from '../../components/SearchBar';
 import { api } from '../../constants/api';
 import { mapCustomer, type Customer } from '../../constants/mockData';
+import { matchesCustomer } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 export default function Completed() {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Customer[]>([]);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,12 +32,23 @@ export default function Completed() {
 
   useFocusEffect(load);
 
+  const results = useMemo(() => items.filter((c) => matchesCustomer(c, query)), [items, query]);
+
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
         <View style={[styles.head, { paddingTop: insets.top + spacing.lg }]}>
           <Text style={styles.title}>Completed</Text>
-          <Text style={styles.subtitle}>{items.length} completed customers</Text>
+          <Text style={styles.subtitle}>
+            {query.trim() ? `${results.length} of ${items.length}` : items.length} completed customers
+          </Text>
+
+          <SearchBar
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by name, number or address"
+            style={styles.search}
+          />
         </View>
 
         <View style={styles.body}>
@@ -53,13 +67,15 @@ export default function Completed() {
                 <Text style={styles.retry}>Tap to retry</Text>
               </Pressable>
             </View>
-          ) : items.length === 0 ? (
+          ) : results.length === 0 ? (
             <View style={styles.empty}>
               <Ionicons name="checkmark-done-outline" size={40} color={colors.textMuted} />
-              <Text style={styles.emptyText}>No completed customers yet.</Text>
+              <Text style={styles.emptyText}>
+                {items.length === 0 ? 'No completed customers yet.' : 'No customers match your search.'}
+              </Text>
             </View>
           ) : (
-            items.map((c) => <CustomerCard key={c.id} customer={c} variant="completed" />)
+            results.map((c) => <CustomerCard key={c.id} customer={c} variant="completed" />)
           )}
         </View>
       </ScrollView>
@@ -72,6 +88,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
   title: { fontSize: font.size.display, fontWeight: font.weight.heavy, color: colors.textPrimary },
   subtitle: { fontSize: font.size.md, color: colors.textSecondary, marginTop: 2 },
+  search: { marginTop: spacing.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder },
   body: { paddingHorizontal: spacing.xl, gap: spacing.md },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.pinkBg, borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.xs },
   noticeText: { flex: 1, fontSize: font.size.sm, color: colors.pink, fontWeight: font.weight.medium },

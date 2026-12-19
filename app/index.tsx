@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../components/AuthContext';
+import { FieldError } from '../components/FieldError';
 import { ApiError } from '../constants/api';
+import { loginNumberError, phoneInput } from '../constants/validation';
 import { colors, font, radius, spacing } from '../constants/theme';
 
 export default function LoginScreen() {
@@ -26,9 +28,16 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Messages appear after the first tap on Login, then follow the typing.
+  const [checked, setChecked] = useState(false);
+  const errors = { id: loginNumberError(id), password: password ? null : 'Enter your password' };
+  const shown = checked ? errors : { id: null, password: null };
+
   async function onLogin() {
     if (submitting) return;
     setError(null);
+    setChecked(true);
+    if (errors.id || errors.password) return;
     setSubmitting(true);
     try {
       // The guards in app/_layout.tsx open the right home screen for the role.
@@ -74,11 +83,11 @@ export default function LoginScreen() {
           <Text style={styles.subtitle}>Sign in to manage your interior enquiries.</Text>
 
           <Text style={styles.label}>Mobile Number</Text>
-          <View style={styles.field}>
+          <View style={[styles.field, shown.id && styles.fieldError]}>
             <Ionicons name="person-outline" size={18} color={colors.iconMuted} />
             <TextInput
               value={id}
-              onChangeText={setId}
+              onChangeText={(t) => setId(phoneInput(t))}
               keyboardType="phone-pad"
               autoCapitalize="none"
               placeholder="Enter registered mobile number"
@@ -86,9 +95,10 @@ export default function LoginScreen() {
               style={styles.input}
             />
           </View>
+          <FieldError message={shown.id} />
 
           <Text style={styles.label}>Password</Text>
-          <View style={styles.field}>
+          <View style={[styles.field, shown.password && styles.fieldError]}>
             <Ionicons name="lock-closed-outline" size={18} color={colors.iconMuted} />
             <TextInput
               value={password}
@@ -106,6 +116,7 @@ export default function LoginScreen() {
               />
             </Pressable>
           </View>
+          <FieldError message={shown.password} />
 
           <Pressable hitSlop={8} style={styles.forgot}>
             <Text style={styles.forgotText}>Forgot Password?</Text>
@@ -206,6 +217,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     marginTop: spacing.lg,
   },
+  fieldError: { borderColor: colors.primary },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

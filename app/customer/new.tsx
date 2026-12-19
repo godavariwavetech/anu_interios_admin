@@ -16,7 +16,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
+import { FieldError } from '../../components/FieldError';
 import { api, ApiError, type EmployeeRow } from '../../constants/api';
+import { ADDRESS_MAX, NAME_MAX, SCOPE_MAX, addressError, nameError, phoneError, phoneInput } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 export default function NewCustomerScreen() {
@@ -38,14 +40,21 @@ export default function NewCustomerScreen() {
     api.employeeDropdown().then(setEmployees).catch(() => setEmployees([]));
   }, []);
 
+  // Messages appear after the first tap on Save, then follow the typing.
+  const [checked, setChecked] = useState(false);
+  const errors = { name: nameError(name), phone: phoneError(phone), address: addressError(address) };
+  const shown = checked ? errors : { name: null, phone: null, address: null };
+
   async function onSave() {
     if (saving) return;
     setError(null);
+    setChecked(true);
+    if (errors.name || errors.phone || errors.address) return;
     setSaving(true);
     try {
       await api.createCustomer({
         name: name.trim(),
-        phone: phone.trim(),
+        phone,
         address: address.trim(),
         scope: scope.trim() || undefined,
         assigned_to: assignee?.id,
@@ -80,19 +89,22 @@ export default function NewCustomerScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Field label="Customer Name" required>
-            <TextInput value={name} onChangeText={setName} placeholder="e.g. Lakshmi Prasanna" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={name} onChangeText={setName} maxLength={NAME_MAX} placeholder="e.g. Lakshmi Prasanna" placeholderTextColor={colors.textMuted} style={[styles.input, shown.name && styles.inputError]} />
+            <FieldError message={shown.name} />
           </Field>
 
           <Field label="Phone Number" required>
-            <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="10-digit mobile number" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={phone} onChangeText={(t) => setPhone(phoneInput(t))} keyboardType="phone-pad" placeholder="10-digit mobile number" placeholderTextColor={colors.textMuted} style={[styles.input, shown.phone && styles.inputError]} />
+            <FieldError message={shown.phone} />
           </Field>
 
           <Field label="Address" required>
-            <TextInput value={address} onChangeText={setAddress} multiline placeholder="Door no, street, area, city" placeholderTextColor={colors.textMuted} style={[styles.input, styles.multiline]} />
+            <TextInput value={address} onChangeText={setAddress} maxLength={ADDRESS_MAX} multiline placeholder="Door no, street, area, city" placeholderTextColor={colors.textMuted} style={[styles.input, styles.multiline, shown.address && styles.inputError]} />
+            <FieldError message={shown.address} />
           </Field>
 
           <Field label="Scope of Work (optional)">
-            <TextInput value={scope} onChangeText={setScope} placeholder="e.g. Modular Kitchen, Wardrobes" placeholderTextColor={colors.textMuted} style={styles.input} />
+            <TextInput value={scope} onChangeText={setScope} maxLength={SCOPE_MAX} placeholder="e.g. Modular Kitchen, Wardrobes" placeholderTextColor={colors.textMuted} style={styles.input} />
           </Field>
 
           <Field label="Assign to Employee">
@@ -166,6 +178,7 @@ const styles = StyleSheet.create({
   label: { fontSize: font.size.sm, color: colors.textSecondary, fontWeight: font.weight.medium },
   req: { color: colors.primary },
   input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 52, fontSize: font.size.md, color: colors.textPrimary },
+  inputError: { borderColor: colors.primary },
   multiline: { height: 88, paddingTop: spacing.md, textAlignVertical: 'top' },
   select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 52 },
   selectText: { fontSize: font.size.md, color: colors.textPrimary },

@@ -16,9 +16,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
 import { StatusBadge, Tag } from '../../components/Badge';
+import { callPhone } from '../../components/callPhone';
 import { Card } from '../../components/Card';
 import { api, ApiError, type CustomerStatus, type EmployeeRow } from '../../constants/api';
 import { mapCustomerDetail, type Activity, type CustomerDetail } from '../../constants/mockData';
+import { NOTE_MAX } from '../../constants/validation';
 import { colors, font, radius, spacing } from '../../constants/theme';
 
 const TIMELINE_ICON: Record<Activity['kind'], keyof typeof Ionicons.glyphMap> = {
@@ -126,7 +128,7 @@ export default function CustomerDetailScreen() {
             <InfoRow icon="call-outline" label="Phone" value={customer.phone} />
             <InfoRow icon="location-outline" label="Address" value={customer.address} />
             <View style={styles.contactActions}>
-              <Pressable style={[styles.pillBtn, styles.pillFilled]} onPress={() => Linking.openURL(`tel:${customer.phone}`)}>
+              <Pressable style={[styles.pillBtn, styles.pillFilled]} onPress={() => callPhone(customer.phone)}>
                 <Ionicons name="call" size={16} color={colors.white} />
                 <Text style={styles.pillFilledText}>Call</Text>
               </Pressable>
@@ -291,6 +293,7 @@ function StatusModal({
           <TextInput
             value={note}
             onChangeText={setNote}
+            maxLength={NOTE_MAX}
             multiline
             placeholder="Add an update (optional)"
             placeholderTextColor={colors.textMuted}
