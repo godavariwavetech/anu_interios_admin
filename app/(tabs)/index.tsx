@@ -89,7 +89,7 @@ export default function Dashboard() {
                     <Text style={styles.actionOutlineText}>Add Employee</Text>
                   </Pressable>
                 </View>
-                <Pressable style={[styles.action, styles.actionOutline]} onPress={() => router.push('/employees')}>
+                <Pressable style={[styles.action, styles.actionOutline, styles.actionFull]} onPress={() => router.push('/employees')}>
                   <Ionicons name="list-outline" size={18} color={colors.primary} />
                   <Text style={styles.actionOutlineText}>Manage Employees</Text>
                 </Pressable>
@@ -147,6 +147,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: font.size.xl, fontWeight: font.weight.heavy, color: colors.textPrimary },
   actionsRow: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 54, borderRadius: radius.lg },
+  // On its own line: `flex: 1` would squash it to the height of its text.
+  actionFull: { flex: 0, flexBasis: 'auto' },
   actionFilled: { backgroundColor: colors.primary },
   actionFilledText: { color: colors.white, fontWeight: font.weight.bold, fontSize: font.size.md },
   actionOutline: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.primary },
