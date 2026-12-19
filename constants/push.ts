@@ -59,6 +59,12 @@ export async function registerForPush(userId: number): Promise<void> {
   }
 }
 
-export function resetPushRegistration() {
+/** On logout, drop this phone's token so it stops getting that user's alerts. */
+export async function resetPushRegistration(): Promise<void> {
   lastRegisteredFor = null;
+  try {
+    await Notifications.unregisterForNotificationsAsync();
+  } catch {
+    // Not available (web, Expo Go) or offline; logging out must still work.
+  }
 }

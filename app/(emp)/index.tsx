@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
+import { confirmLogout } from '../../components/confirmLogout';
 import { CustomerCard } from '../../components/CustomerCard';
 import { api } from '../../constants/api';
 import { mapCustomer, type AssignmentStatus, type Customer } from '../../constants/mockData';
@@ -48,17 +49,6 @@ export default function EmployeeHome() {
 
   const pending = customers.filter((c) => c.status !== 'Completed').length;
 
-  function onLogout() {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: () => logout(), // (emp)/_layout redirects to login once user clears
-      },
-    ]);
-  }
-
   return (
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
@@ -79,7 +69,7 @@ export default function EmployeeHome() {
                 <Text style={styles.date}>{pending} active · {customers.length} total</Text>
               </View>
             </View>
-            <Pressable style={styles.logoutBtn} hitSlop={8} onPress={onLogout}>
+            <Pressable style={styles.logoutBtn} hitSlop={8} onPress={() => confirmLogout(logout)}>
               <Ionicons name="log-out-outline" size={18} color={colors.white} />
               <Text style={styles.logoutText}>Logout</Text>
             </Pressable>

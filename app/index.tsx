@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,15 +17,11 @@ import { useAuth } from '../components/AuthContext';
 import { ApiError } from '../constants/api';
 import { colors, font, radius, spacing } from '../constants/theme';
 
-function homeFor(role: number) {
-  return role === 0 ? '/(tabs)' : '/(emp)';
-}
-
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { login } = useAuth();
-  const [id, setId] = useState('9999999999');
-  const [password, setPassword] = useState('admin123');
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +31,8 @@ export default function LoginScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      const session = await login(id, password);
-      router.replace(homeFor(session.role));
+      // The guards in app/_layout.tsx open the right home screen for the role.
+      await login(id, password);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Login failed. Please try again.');
     } finally {

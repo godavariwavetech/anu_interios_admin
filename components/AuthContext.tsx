@@ -50,8 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async logout() {
         setUser(null);
-        resetPushRegistration();
         await AsyncStorage.removeItem(STORAGE_KEY);
+        await resetPushRegistration();
       },
     }),
     [user, loading],

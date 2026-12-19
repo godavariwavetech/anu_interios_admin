@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../components/AuthContext';
 import { Card } from '../../components/Card';
+import { confirmLogout } from '../../components/confirmLogout';
 import { SectionHeader } from '../../components/SectionHeader';
 import { StatCard } from '../../components/StatCard';
 import { api, type DashboardStats } from '../../constants/api';
@@ -45,17 +46,6 @@ export default function Dashboard() {
 
   useFocusEffect(load);
 
-  function onLogout() {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: () => logout(), // (tabs)/_layout redirects to login once user clears
-      },
-    ]);
-  }
-
   return (
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
@@ -76,7 +66,7 @@ export default function Dashboard() {
                 <Text style={styles.date}>{formatDate(new Date().toISOString())}</Text>
               </View>
             </View>
-            <Pressable style={styles.logoutBtn} hitSlop={8} onPress={onLogout}>
+            <Pressable style={styles.logoutBtn} hitSlop={8} onPress={() => confirmLogout(logout)}>
               <Ionicons name="log-out-outline" size={18} color={colors.white} />
               <Text style={styles.logoutText}>Logout</Text>
             </Pressable>
